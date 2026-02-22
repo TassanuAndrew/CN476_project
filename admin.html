@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — Fresh Market</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=DM+Serif+Display&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="admin.css" />
+
+</head>
+
+<body>
+
+  <!-- ═══ Site Header ════════════════════════════════════════════ -->
+  <header class="site-header" role="banner">
+    <div class="site-header__inner">
+      <a href="/" class="btn-ghost" aria-label="กลับไปร้านค้า">← กลับ</a>
+      <h1 class="site-header__title">
+        [logo] พัธวัชร์
+        <span>/ Admin Panel</span>
+      </h1>
+    </div>
+  </header>
+
+  <!-- ═══ Main ════════════════════════════════════════════════════ -->
+  <main class="site-main">
+
+    <!-- Stats row -->
+    <section aria-label="สถิติสินค้า">
+      <div class="stats-grid" id="statsGrid">
+        <div class="stat-card">
+          <div class="stat-card__label">สินค้าทั้งหมด</div>
+          <div class="stat-card__value --green" id="stat-total">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">หมวดหมู่</div>
+          <div class="stat-card__value --amber" id="stat-cats">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">สต็อกต่ำ (≤ 5)</div>
+          <div class="stat-card__value --red" id="stat-low">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card__label">มูลค่าสต็อก</div>
+          <div class="stat-card__value --muted" id="stat-value">—</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Excel management -->
+    <section class="section" aria-labelledby="excelHeading">
+      <div class="section__header">
+        <h2 class="section__title" id="excelHeading">📊 จัดการ Excel</h2>
+      </div>
+      <div class="card">
+        <div class="card__body">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:4px">
+            <a class="btn --success" href="/api/excel/download" download="products.xlsx" aria-label="ดาวน์โหลด Excel">
+              📥 ดาวน์โหลด Excel
+            </a>
+            <button class="btn --primary" onclick="openAddModal()" aria-label="เพิ่มสินค้าใหม่">
+              ➕ เพิ่มสินค้าใหม่
+            </button>
+            <button class="btn --ghost" onclick="loadProducts()" aria-label="รีเฟรชข้อมูล">
+              🔄 รีเฟรช
+            </button>
+          </div>
+
+          <div
+            class="upload-zone"
+            id="uploadZone"
+            role="button"
+            aria-label="อัปโหลดไฟล์ Excel"
+            tabindex="0"
+          >
+            <input
+              type="file"
+              accept=".xlsx,.xls"
+              aria-label="เลือกไฟล์ Excel"
+              onchange="uploadExcel(event)"
+            />
+            <div class="upload-zone__icon">📤</div>
+            <div class="upload-zone__text">
+              <strong>อัปโหลด Excel</strong><br />
+              ลากไฟล์มาวาง หรือคลิกเพื่อเลือก (.xlsx)
+            </div>
+          </div>
+
+          <p class="upload-hint">
+            💡 แก้ไขสินค้าใน Excel → บันทึก → อัปโหลดกลับ
+            หรือใช้ปุ่ม "เพิ่มสินค้าใหม่" เพื่อเพิ่มทีละรายการ
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Product table -->
+    <section class="section" aria-labelledby="tableHeading">
+      <div class="section__header">
+        <h2 class="section__title" id="tableHeading">
+          📋 รายการสินค้า
+          (<span id="productCount">0</span>)
+        </h2>
+        <div class="table-toolbar">
+          <input
+            type="search"
+            id="tableSearch"
+            placeholder="🔍 ค้นหา..."
+            aria-label="ค้นหาสินค้า"
+            oninput="renderTable()"
+          />
+          <select
+            id="catFilter"
+            aria-label="กรองตามหมวดหมู่"
+            onchange="renderTable()"
+          >
+            <option value="">ทุกหมวดหมู่</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">—</th>
+                <th scope="col">ชื่อสินค้า</th>
+                <th scope="col">หมวดหมู่</th>
+                <th scope="col">ราคา</th>
+                <th scope="col">หน่วย</th>
+                <th scope="col">สต็อก</th>
+                <th scope="col">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody">
+              <tr>
+                <td colspan="7" style="text-align:center;padding:40px;color:var(--color-text-sub)">
+                  ⏳ กำลังโหลด...
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ═══ Add / Edit Modal ═══════════════════════════════════════ -->
+  <div
+    class="modal-overlay"
+    id="productModal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modalTitle"
+    onclick="handleOverlayClick(event)"
+  >
+    <div class="modal">
+      <h2 class="modal__title" id="modalTitle">➕ เพิ่มสินค้าใหม่</h2>
+      <input type="hidden" id="editId" />
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="f-name">ชื่อสินค้า *</label>
+          <input id="f-name" type="text" placeholder="เช่น ผักบุ้ง" />
+        </div>
+
+        <div class="form-group">
+          <label for="f-category">หมวดหมู่ *</label>
+          <select id="f-category">
+            <option value="ผัก">🥬 ผัก</option>
+            <option value="ผลไม้">🍎 ผลไม้</option>
+            <option value="เนื้อสัตว์">🥩 เนื้อสัตว์</option>
+            <option value="อาหารทะเล">🦐 อาหารทะเล</option>
+            <option value="ไข่และนม">🥚 ไข่และนม</option>
+            <option value="เครื่องดื่ม">🧃 เครื่องดื่ม</option>
+            <option value="ขนม">🍿 ขนม</option>
+            <option value="ข้าวแป้ง">🌾 ข้าวแป้ง</option>
+            <option value="เครื่องปรุง">🫙 เครื่องปรุง</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="f-price">ราคา (บาท) *</label>
+          <input id="f-price" type="number" placeholder="0.00" min="0" step="0.01" />
+        </div>
+
+        <div class="form-group">
+          <label for="f-unit">หน่วย</label>
+          <input id="f-unit" type="text" placeholder="กก. / มัด / ลูก" />
+        </div>
+
+        <div class="form-group">
+          <label for="f-emoji">Emoji</label>
+          <input id="f-emoji" type="text" placeholder="🥬" style="font-size:18px" />
+        </div>
+
+        <div class="form-group">
+          <label for="f-stock">สต็อก</label>
+          <input id="f-stock" type="number" placeholder="0" min="0" />
+        </div>
+
+        <div class="form-group form-full">
+          <label for="f-description">คำอธิบาย</label>
+          <textarea id="f-description" rows="2" placeholder="คำอธิบายสินค้า..."></textarea>
+        </div>
+      </div>
+
+      <div class="modal__footer">
+        <button class="btn-cancel-modal" onclick="closeModal()">ยกเลิก</button>
+        <button class="btn-save" onclick="saveProduct()">💾 บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ Toast notifications ════════════════════════════════════ -->
+  <div
+    class="toast-region"
+    id="toastRegion"
+    role="status"
+    aria-live="polite"
+    aria-atomic="false"
+  ></div>
+
+
+  <!-- ═══════════════════════════════════════════════════════════
+       JavaScript — Admin Logic
+  ══════════════════════════════════════════════════════════════ -->
+  <script>
+    // ── Config ─────────────────────────────────────────────────────
+    const API_BASE = '';
+
+    // ── State ───────────────────────────────────────────────────────
+    let products = [];
+    let isEditing = false;
+
+    // ── Load products ───────────────────────────────────────────────
+    async function loadProducts() {
+      try {
+        const res  = await fetch(`${API_BASE}/api/products`);
+        const data = await res.json();
+        if (data.success) {
+          products = data.products;
+          updateStats();
+          populateCategoryFilter();
+          renderTable();
+          toast('✅ โหลดข้อมูลสำเร็จ');
+        }
+      } catch (err) {
+        toast('❌ ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์', 'error');
+        console.error('loadProducts:', err);
+      }
+    }
+
+    // ── Stats dashboard ─────────────────────────────────────────────
+    function updateStats() {
+      const categories = new Set(products.map(p => p.category)).size;
+      const lowStock   = products.filter(p => p.stock <= 5).length;
+      const totalValue = products.reduce((sum, p) => sum + p.price * p.stock, 0);
+
+      document.getElementById('stat-total').textContent = products.length;
+      document.getElementById('stat-cats').textContent  = categories;
+      document.getElementById('stat-low').textContent   = lowStock;
+      document.getElementById('stat-value').textContent = '฿' + Math.round(totalValue).toLocaleString();
+    }
+
+    // ── Category filter dropdown ────────────────────────────────────
+    function populateCategoryFilter() {
+      const uniqueCats = [...new Set(products.map(p => p.category))];
+      const select     = document.getElementById('catFilter');
+      select.innerHTML =
+        '<option value="">ทุกหมวดหมู่</option>' +
+        uniqueCats.map(c => `<option value="${c}">${c}</option>`).join('');
+    }
+
+    // ── Product table ───────────────────────────────────────────────
+    function renderTable() {
+      const search = document.getElementById('tableSearch').value.toLowerCase();
+      const cat    = document.getElementById('catFilter').value;
+
+      const filtered = products.filter(p => {
+        const matchCat  = !cat    || p.category === cat;
+        const matchText = !search || p.name.toLowerCase().includes(search)
+                                  || (p.description ?? '').toLowerCase().includes(search);
+        return matchCat && matchText;
+      });
+
+      document.getElementById('productCount').textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        document.getElementById('tableBody').innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align:center;padding:40px;color:var(--color-text-sub)">
+              ไม่พบสินค้า
+            </td>
+          </tr>`;
+        return;
+      }
+
+      document.getElementById('tableBody').innerHTML = filtered.map(p => `
+        <tr>
+          <td class="td-emoji" aria-label="${p.name}">${p.emoji ?? '📦'}</td>
+          <td>
+            <strong>${p.name}</strong>
+            ${p.description ? `<br /><span class="td-sub" style="font-size:12px">${p.description}</span>` : ''}
+          </td>
+          <td><span class="badge">${p.category ?? ''}</span></td>
+          <td class="td-price">฿${Number(p.price).toLocaleString()}</td>
+          <td class="td-sub">${p.unit ?? ''}</td>
+          <td class="${p.stock <= 5 ? 'stock-low' : ''}">
+            ${p.stock <= 5 ? '⚠️ ' : ''}${p.stock}
+          </td>
+          <td>
+            <div class="row-actions">
+              <button
+                class="btn-icon --edit"
+                onclick="openEditModal(${p.id})"
+                aria-label="แก้ไข ${p.name}"
+              >✏️</button>
+              <button
+                class="btn-icon --delete"
+                onclick="deleteProduct(${p.id}, '${p.name.replace(/'/g, "\\'")}')"
+                aria-label="ลบ ${p.name}"
+              >🗑️</button>
+            </div>
+          </td>
+        </tr>`).join('');
+    }
+
+    // ── Modal: open / close ─────────────────────────────────────────
+    function openAddModal() {
+      isEditing = false;
+      document.getElementById('modalTitle').textContent = '➕ เพิ่มสินค้าใหม่';
+      document.getElementById('editId').value = '';
+
+      // Clear all fields
+      ['f-name', 'f-category', 'f-price', 'f-unit', 'f-emoji', 'f-stock', 'f-description']
+        .forEach(id => { document.getElementById(id).value = ''; });
+
+      document.getElementById('productModal').classList.add('--open');
+      document.getElementById('f-name').focus();
+    }
+
+    function openEditModal(id) {
+      const p = products.find(x => x.id == id);
+      if (!p) return;
+
+      isEditing = true;
+      document.getElementById('modalTitle').textContent = '✏️ แก้ไขสินค้า';
+      document.getElementById('editId').value = id;
+
+      document.getElementById('f-name').value        = p.name        ?? '';
+      document.getElementById('f-category').value    = p.category    ?? 'ผัก';
+      document.getElementById('f-price').value       = p.price       ?? '';
+      document.getElementById('f-unit').value        = p.unit        ?? '';
+      document.getElementById('f-emoji').value       = p.emoji       ?? '';
+      document.getElementById('f-stock').value       = p.stock       ?? 0;
+      document.getElementById('f-description').value = p.description ?? '';
+
+      document.getElementById('productModal').classList.add('--open');
+      document.getElementById('f-name').focus();
+    }
+
+    function closeModal() {
+      document.getElementById('productModal').classList.remove('--open');
+    }
+
+    // Close when clicking the backdrop (outside .modal)
+    function handleOverlayClick(e) {
+      if (e.target === document.getElementById('productModal')) closeModal();
+    }
+
+    // ── Save product (add or update) ────────────────────────────────
+    async function saveProduct() {
+      const id      = document.getElementById('editId').value;
+      const payload = {
+        name:        document.getElementById('f-name').value.trim(),
+        category:    document.getElementById('f-category').value,
+        price:       parseFloat(document.getElementById('f-price').value)  || 0,
+        unit:        document.getElementById('f-unit').value.trim(),
+        emoji:       document.getElementById('f-emoji').value.trim(),
+        stock:       parseInt(document.getElementById('f-stock').value, 10) || 0,
+        description: document.getElementById('f-description').value.trim(),
+      };
+
+      if (!payload.name) {
+        toast('❌ กรุณากรอกชื่อสินค้า', 'error');
+        document.getElementById('f-name').focus();
+        return;
+      }
+
+      try {
+        const url    = isEditing ? `${API_BASE}/api/products/${id}` : `${API_BASE}/api/products`;
+        const method = isEditing ? 'PUT' : 'POST';
+        const res    = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          toast(isEditing ? '✅ แก้ไขสำเร็จ' : '✅ เพิ่มสินค้าสำเร็จ');
+          closeModal();
+          loadProducts();
+        } else {
+          toast(`❌ ${data.error}`, 'error');
+        }
+      } catch (err) {
+        toast(`❌ ${err.message}`, 'error');
+      }
+    }
+
+    // ── Delete product ──────────────────────────────────────────────
+    async function deleteProduct(id, name) {
+      if (!confirm(`ยืนยันลบสินค้า "${name}" ?\nการกระทำนี้ไม่สามารถย้อนกลับได้`)) return;
+
+      try {
+        const res  = await fetch(`${API_BASE}/api/products/${id}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) {
+          toast(`🗑️ ลบ "${name}" แล้ว`);
+          loadProducts();
+        } else {
+          toast(`❌ ${data.error}`, 'error');
+        }
+      } catch (err) {
+        toast(`❌ ${err.message}`, 'error');
+      }
+    }
+
+    // ── Excel upload ────────────────────────────────────────────────
+    async function uploadExcel(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        const res  = await fetch(`${API_BASE}/api/excel/upload`, { method: 'POST', body: formData });
+        const data = await res.json();
+        if (data.success) {
+          toast(`✅ ${data.message}`);
+          loadProducts();
+        } else {
+          toast(`❌ ${data.error}`, 'error');
+        }
+      } catch (err) {
+        toast(`❌ อัปโหลดไม่สำเร็จ: ${err.message}`, 'error');
+      }
+    }
+
+    // ── Drag & drop upload ──────────────────────────────────────────
+    const uploadZone = document.getElementById('uploadZone');
+
+    uploadZone.addEventListener('dragover', e => {
+      e.preventDefault();
+      uploadZone.classList.add('--drag');
+    });
+
+    uploadZone.addEventListener('dragleave', () => {
+      uploadZone.classList.remove('--drag');
+    });
+
+    uploadZone.addEventListener('drop', async e => {
+      e.preventDefault();
+      uploadZone.classList.remove('--drag');
+
+      const file = e.dataTransfer.files[0];
+      if (!file) return;
+
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        const res  = await fetch(`${API_BASE}/api/excel/upload`, { method: 'POST', body: formData });
+        const data = await res.json();
+        if (data.success) { toast(`✅ ${data.message}`); loadProducts(); }
+        else toast(`❌ ${data.error}`, 'error');
+      } catch (err) {
+        toast(`❌ ${err.message}`, 'error');
+      }
+    });
+
+    // ── Toast helper ────────────────────────────────────────────────
+    function toast(message, type = 'success') {
+      const region = document.getElementById('toastRegion');
+      const el     = document.createElement('div');
+      el.className   = `toast --${type}`;
+      el.textContent = message;
+      region.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    // ── Init ────────────────────────────────────────────────────────
+    loadProducts();
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fresh Market — ร้านของชำ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&family=DM+Serif+Display&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="index.css" />
+</head>
+
+<body>
+
+  <!-- ═══ Site Header ════════════════════════════════════════════ -->
+  <header class="site-header" role="banner">
+    <div class="site-header__inner">
+
+      <a href="/" class="site-logo" aria-label="Fresh Market — หน้าแรก">
+        <span class="site-logo__name">[logo] พัธวัชร์</span>
+        <span class="site-logo__tagline">ร้านของชำออนไลน์</span>
+      </a>
+
+      <div class="search-field" role="search">
+        <span class="search-field__icon" aria-hidden="true">🔍</span>
+        <input
+          id="searchInput"
+          class="search-field__input"
+          type="search"
+          placeholder="ค้นหาสินค้า..."
+          aria-label="ค้นหาสินค้า"
+          autocomplete="off"
+        />
+      </div>
+
+      <nav class="header-actions" aria-label="เมนูหลัก">
+        <button
+          id="refreshBtn"
+          class="btn-ghost"
+          aria-label="รีเฟรชรายการสินค้า"
+          onclick="loadProducts()"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"/>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+          รีเฟรช
+        </button>
+
+        <a
+          href="/admin"
+          class="btn-ghost"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="เปิดหน้าจัดการสินค้า (แท็บใหม่)"
+        >
+          ⚙️ จัดการ
+        </a>
+
+        <button
+          id="cartToggle"
+          class="cart-trigger"
+          aria-label="เปิดตะกร้าสินค้า"
+          aria-expanded="false"
+          aria-controls="cartPanel"
+          onclick="toggleCart()"
+        >
+          🛒 ตะกร้า
+          <span
+            class="cart-trigger__badge"
+            id="cartBadge"
+            aria-live="polite"
+            aria-label="จำนวนสินค้าในตะกร้า"
+          >0</span>
+        </button>
+      </nav>
+
+    </div>
+  </header>
+
+  <!-- ═══ Main Content ═══════════════════════════════════════════ -->
+  <main class="site-main" id="main-content">
+
+    <!-- Category filter -->
+    <nav
+      class="category-nav"
+      id="categoryNav"
+      aria-label="กรองสินค้าตามหมวดหมู่"
+    ></nav>
+
+    <!-- Products listing -->
+    <section aria-labelledby="productsHeading">
+      <p class="label-sm products-section__label" id="productsHeading"></p>
+      <div class="product-grid" id="productGrid" role="list"></div>
+    </section>
+
+  </main>
+
+  <!-- ═══ Cart Sidebar ═══════════════════════════════════════════ -->
+  <div
+    class="cart-backdrop"
+    id="cartBackdrop"
+    aria-hidden="true"
+    onclick="toggleCart()"
+  ></div>
+
+  <aside
+    class="cart-panel"
+    id="cartPanel"
+    role="complementary"
+    aria-label="ตะกร้าสินค้า"
+    aria-hidden="true"
+  >
+    <header class="cart-panel__header">
+      <h2 class="cart-panel__title">🛒 ตะกร้าสินค้า</h2>
+      <button class="btn-close" aria-label="ปิดตะกร้าสินค้า" onclick="toggleCart()">✕</button>
+    </header>
+
+    <div class="cart-panel__body" id="cartBody" role="list"></div>
+
+    <footer class="cart-panel__footer">
+      <div class="order-summary" id="orderSummary" aria-label="สรุปยอดชำระ"></div>
+      <button
+        class="btn-checkout"
+        id="checkoutBtn"
+        disabled
+        onclick="openPayment()"
+        aria-label="ดำเนินการชำระเงิน"
+      >
+        ชำระเงิน
+      </button>
+      <button class="btn-clear" onclick="clearCart()">🗑️ ล้างตะกร้า</button>
+    </footer>
+  </aside>
+
+  <!-- ═══ Payment Modal ══════════════════════════════════════════ -->
+  <div
+    class="modal-overlay"
+    id="paymentOverlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="paymentTitle"
+  >
+    <div class="modal" id="paymentModal"></div>
+  </div>
+
+  <!-- ═══ Toast notifications ════════════════════════════════════ -->
+  <div
+    class="toast-region"
+    id="toastRegion"
+    role="status"
+    aria-live="polite"
+    aria-atomic="false"
+  ></div>
+
+
+  <!-- ═══════════════════════════════════════════════════════════
+       JavaScript — App Logic
+  ══════════════════════════════════════════════════════════════ -->
+  <script>
+    // ── Config ─────────────────────────────────────────────────────
+    const API_BASE       = '';
+    const PROMPTPAY_PHONE = '0812345678';
+
+    const CATEGORY_ICONS = {
+      'ทั้งหมด': '', 'ผัก': '🥬',  'ผลไม้': '🍎',
+      'เนื้อสัตว์': '🥩', 'อาหารทะเล': '🦐', 'ไข่และนม': '🥚',
+      'เครื่องดื่ม': '🧃', 'ขนม': '🍿', 'ข้าวแป้ง': '🌾', 'เครื่องปรุง': '🫙',
+    };
+
+    // ── State ───────────────────────────────────────────────────────
+    let products       = [];
+    let cart           = {};     // { [productId]: quantity }
+    let activeCategory = 'ทั้งหมด';
+    let searchQuery    = '';
+
+    // ── API ─────────────────────────────────────────────────────────
+    async function loadProducts() {
+      const refreshBtn = document.getElementById('refreshBtn');
+      refreshBtn.classList.add('--spinning');
+
+      try {
+        const res  = await fetch(`${API_BASE}/api/products`);
+        const data = await res.json();
+        if (data.success) {
+          products = data.products;
+          toast(`✅ โหลดสินค้าสำเร็จ ${products.length} รายการ`);
+        }
+      } catch {
+        products = fallbackProducts();
+        toast('📦 โหมดสาธิต — ไม่พบเซิร์ฟเวอร์', 'error');
+      } finally {
+        refreshBtn.classList.remove('--spinning');
+        renderCategoryNav();
+        renderProducts();
+      }
+    }
+
+    // ── Category nav ────────────────────────────────────────────────
+    function renderCategoryNav() {
+      const categories = ['ทั้งหมด', ...new Set(products.map(p => p.category))];
+
+      document.getElementById('categoryNav').innerHTML = categories
+        .map(cat => `
+          <button
+            class="category-nav__btn ${cat === activeCategory ? '--active' : ''}"
+            onclick="setCategory('${cat}', this)"
+            aria-pressed="${cat === activeCategory}"
+          >
+            ${CATEGORY_ICONS[cat] ?? '📦'} ${cat}
+          </button>
+        `).join('');
+    }
+
+    function setCategory(cat, el) {
+      activeCategory = cat;
+      document.querySelectorAll('.category-nav__btn').forEach(btn => {
+        btn.classList.remove('--active');
+        btn.setAttribute('aria-pressed', 'false');
+      });
+      el.classList.add('--active');
+      el.setAttribute('aria-pressed', 'true');
+      renderProducts();
+    }
+
+    // ── Product grid ────────────────────────────────────────────────
+    function renderProducts() {
+      const filtered = products.filter(p => {
+        const matchCat  = activeCategory === 'ทั้งหมด' || p.category === activeCategory;
+        const matchText = !searchQuery
+          || p.name.includes(searchQuery)
+          || (p.category ?? '').includes(searchQuery);
+        return matchCat && matchText;
+      });
+
+      const sectionLabel = activeCategory === 'ทั้งหมด' ? 'สินค้าทั้งหมด' : activeCategory;
+      document.getElementById('productsHeading').textContent =
+        `${sectionLabel} — ${filtered.length} รายการ`;
+
+      document.getElementById('productGrid').innerHTML = filtered.length
+        ? filtered.map(productCardHTML).join('')
+        : `<div class="empty-state">
+             <div class="empty-state__icon">🔍</div>
+             <p>ไม่พบสินค้าที่ค้นหา</p>
+           </div>`;
+    }
+
+    function productCardHTML(p) {
+      const qty   = cart[p.id] ?? 0;
+      const isLow = p.stock <= 5;
+
+      const controls = qty === 0
+        ? `<button class="btn-add" onclick="addToCart(${p.id})">+ เพิ่มใส่ตะกร้า</button>`
+        : `<div class="qty-stepper">
+             <button class="qty-stepper__btn" onclick="changeQty(${p.id}, -1)" aria-label="ลด">−</button>
+             <span class="qty-stepper__value">${qty}</span>
+             <button class="qty-stepper__btn" onclick="changeQty(${p.id}, 1)" aria-label="เพิ่ม">+</button>
+           </div>
+           <button class="btn-add" style="flex:0;padding:9px 12px" onclick="addToCart(${p.id})" aria-label="เพิ่มอีก 1">+</button>`;
+
+      return `
+        <article class="product-card" id="card-${p.id}" role="listitem">
+          <span class="product-card__emoji" aria-hidden="true">${p.emoji ?? '📦'}</span>
+          <h3 class="product-card__name">${p.name}</h3>
+          <p class="product-card__desc">${p.description ?? p.category ?? ''}</p>
+          <div class="product-card__meta">
+            <div class="product-card__price">
+              ฿${Number(p.price).toLocaleString()}
+              <small>/${p.unit ?? 'ชิ้น'}</small>
+            </div>
+            <span class="product-card__stock ${isLow ? '--low' : ''}" aria-label="สต็อก ${p.stock}">
+              ${isLow ? '⚠️ ' : ''}${p.stock}
+            </span>
+          </div>
+          <div class="card-actions" id="ctrl-${p.id}">${controls}</div>
+        </article>`;
+    }
+
+    // ── Cart mutations ──────────────────────────────────────────────
+    function addToCart(id) {
+      const p = products.find(x => x.id == id);
+      if (!p) return;
+      cart[id] = Math.min((cart[id] ?? 0) + 1, p.stock);
+      syncCart();
+      updateCardControls(id);
+      bumpBadge();
+      toast(`${p.emoji ?? ''} เพิ่ม ${p.name} แล้ว`);
+    }
+
+    function changeQty(id, delta) {
+      const p      = products.find(x => x.id == id);
+      const newQty = Math.max(0, Math.min((cart[id] ?? 0) + delta, p?.stock ?? 99));
+      if (newQty === 0) delete cart[id];
+      else cart[id] = newQty;
+      syncCart();
+      updateCardControls(id);
+    }
+
+    function removeFromCart(id) {
+      delete cart[id];
+      syncCart();
+      updateCardControls(id);
+    }
+
+    function clearCart() {
+      const ids = Object.keys(cart);
+      cart = {};
+      syncCart();
+      ids.forEach(id => updateCardControls(id));
+      toast('🗑️ ล้างตะกร้าแล้ว');
+    }
+
+    // ── Cart UI sync ────────────────────────────────────────────────
+    function syncCart() {
+      const { total, count } = cartTotals();
+      document.getElementById('cartBadge').textContent  = count;
+      document.getElementById('checkoutBtn').disabled   = count === 0;
+      renderCartBody();
+      renderOrderSummary(total, count);
+    }
+
+    function cartTotals() {
+      let total = 0, count = 0;
+      for (const [id, qty] of Object.entries(cart)) {
+        const p = products.find(x => x.id == id);
+        if (p) { total += p.price * qty; count += qty; }
+      }
+      return { total, count };
+    }
+
+    function renderCartBody() {
+      const entries = Object.entries(cart);
+
+      if (entries.length === 0) {
+        document.getElementById('cartBody').innerHTML = `
+          <div class="cart-empty" role="status">
+            <div class="cart-empty__icon">🛒</div>
+            <p>ตะกร้าว่างเปล่า</p>
+            <p style="font-size:13px;color:var(--color-text-dim)">เลือกสินค้าที่ต้องการ</p>
+          </div>`;
+        return;
+      }
+
+      document.getElementById('cartBody').innerHTML = entries.map(([id, qty]) => {
+        const p = products.find(x => x.id == id);
+        if (!p) return '';
+        return `
+          <div class="cart-item" role="listitem">
+            <span class="cart-item__emoji" aria-hidden="true">${p.emoji ?? '📦'}</span>
+            <div class="cart-item__info">
+              <div class="cart-item__name">${p.name}</div>
+              <div class="cart-item__sub">฿${p.price} × ${qty} ${p.unit ?? ''}</div>
+            </div>
+            <div class="cart-item__stepper qty-stepper">
+              <button class="qty-stepper__btn" onclick="changeQty(${id}, -1)" aria-label="ลด ${p.name}">−</button>
+              <span class="qty-stepper__value">${qty}</span>
+              <button class="qty-stepper__btn" onclick="changeQty(${id}, 1)" aria-label="เพิ่ม ${p.name}">+</button>
+            </div>
+            <div class="cart-item__total">฿${(p.price * qty).toLocaleString()}</div>
+            <button class="btn-remove" onclick="removeFromCart(${id})" aria-label="ลบ ${p.name}">✕</button>
+          </div>`;
+      }).join('');
+    }
+
+    function renderOrderSummary(total, count) {
+      const vat      = Math.round(total * 0.07);
+      const subtotal = total - vat;
+      document.getElementById('orderSummary').innerHTML = `
+        <div class="order-summary__row"><span>จำนวนสินค้า</span><span>${count} ชิ้น</span></div>
+        <div class="order-summary__row"><span>ราคาก่อน VAT</span><span>฿${subtotal.toLocaleString()}</span></div>
+        <div class="order-summary__row"><span>VAT 7%</span><span>฿${vat.toLocaleString()}</span></div>
+        <div class="order-summary__row">
+          <span>รวมทั้งหมด</span>
+          <span>฿${total.toLocaleString()}</span>
+        </div>`;
+    }
+
+    function updateCardControls(id) {
+      const ctrl = document.getElementById(`ctrl-${id}`);
+      if (!ctrl) return;
+      const qty = cart[id] ?? 0;
+      ctrl.innerHTML = qty === 0
+        ? `<button class="btn-add" onclick="addToCart(${id})">+ เพิ่มใส่ตะกร้า</button>`
+        : `<div class="qty-stepper">
+             <button class="qty-stepper__btn" onclick="changeQty(${id}, -1)" aria-label="ลด">−</button>
+             <span class="qty-stepper__value">${qty}</span>
+             <button class="qty-stepper__btn" onclick="changeQty(${id}, 1)" aria-label="เพิ่ม">+</button>
+           </div>
+           <button class="btn-add" style="flex:0;padding:9px 12px" onclick="addToCart(${id})" aria-label="เพิ่มอีก 1">+</button>`;
+    }
+
+    // ── Cart panel open / close ─────────────────────────────────────
+    function toggleCart() {
+      const backdrop = document.getElementById('cartBackdrop');
+      const panel    = document.getElementById('cartPanel');
+      const trigger  = document.getElementById('cartToggle');
+      const isOpen   = panel.classList.toggle('--open');
+
+      backdrop.classList.toggle('--open', isOpen);
+      panel.setAttribute('aria-hidden', String(!isOpen));
+      trigger.setAttribute('aria-expanded', String(isOpen));
+    }
+
+    function bumpBadge() {
+      const badge = document.getElementById('cartBadge');
+      badge.classList.remove('--bump');
+      void badge.offsetWidth; // reflow to restart animation
+      badge.classList.add('--bump');
+      setTimeout(() => badge.classList.remove('--bump'), 400);
+    }
+
+    // ── Payment flow ────────────────────────────────────────────────
+    async function openPayment() {
+      const { total } = cartTotals();
+      const itemCount = Object.values(cart).reduce((sum, q) => sum + q, 0);
+      const overlay   = document.getElementById('paymentOverlay');
+      const modal     = document.getElementById('paymentModal');
+
+      modal.innerHTML = `
+        <h2 class="modal__title" id="paymentTitle">ชำระเงิน</h2>
+        <p class="modal__subtitle">สแกน QR Code ด้วยแอปธนาคารของท่าน</p>
+        <div class="qr-frame" id="qrFrame">
+          <span style="font-size:28px">⏳</span>
+        </div>
+        <div class="payment-amount">฿${total.toLocaleString()}</div>
+        <p class="payment-items">${itemCount} รายการ</p>
+        <div class="promptpay-tag">
+          <span class="promptpay-tag__dot"></span>
+          PromptPay · ${PROMPTPAY_PHONE}
+        </div>
+        <div class="modal-actions">
+          <button class="btn-modal-cancel"  onclick="closePayment()">ยกเลิก</button>
+          <button class="btn-modal-confirm" onclick="confirmPayment(${total})">ยืนยันการชำระเงิน</button>
+        </div>`;
+
+      overlay.classList.add('--open');
+
+      // Request QR image from backend
+      try {
+        const res  = await fetch(`${API_BASE}/api/qrcode`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount: total, phone: PROMPTPAY_PHONE }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          document.getElementById('qrFrame').innerHTML =
+            `<img src="${data.qrcode}" alt="QR PromptPay ฿${total.toLocaleString()}" />`;
+        }
+      } catch {
+        document.getElementById('qrFrame').innerHTML = `
+          <div style="text-align:center;padding:16px">
+            <div style="font-size:40px">📱</div>
+            <div style="font-size:12px;color:var(--color-text-sub);margin-top:6px">
+              PromptPay · ${PROMPTPAY_PHONE}<br>฿${total.toLocaleString()}
+            </div>
+          </div>`;
+      }
+    }
+
+    function closePayment() {
+      document.getElementById('paymentOverlay').classList.remove('--open');
+    }
+
+    async function confirmPayment(total) {
+      const items = Object.entries(cart).map(([id, qty]) => {
+        const p = products.find(x => x.id == id);
+        return { id, name: p?.name, qty, price: p?.price, subtotal: (p?.price ?? 0) * qty };
+      });
+
+      // Persist order (best-effort — ignore network errors)
+      try {
+        await fetch(`${API_BASE}/api/orders`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items, total }),
+        });
+      } catch { /* offline graceful fallback */ }
+
+      const orderRef = 'ORD-' + Date.now().toString().slice(-6);
+
+      document.getElementById('paymentModal').innerHTML = `
+        <div>
+          <div class="payment-success__icon">[logo]</div>
+          <h2 class="payment-success__title">ชำระเงินสำเร็จ!</h2>
+          <p class="payment-success__sub">ขอบคุณที่ใช้บริการ ร้านพัธวัชร์</p>
+          <div class="order-receipt">
+            <div class="order-receipt__row"><span>หมายเลขออเดอร์</span><span>${orderRef}</span></div>
+            <div class="order-receipt__row"><span>จำนวนสินค้า</span><span>${items.length} รายการ</span></div>
+            <div class="order-receipt__row"><span>ยอดชำระ</span><span>฿${total.toLocaleString()}</span></div>
+          </div>
+          <button class="btn-done" onclick="finishOrder()">เสร็จสิ้น</button>
+        </div>`;
+    }
+
+    function finishOrder() {
+      closePayment();
+      clearCart();
+      toggleCart();
+      toast('สั่งซื้อสำเร็จ! ขอบคุณที่ใช้บริการ');
+    }
+
+    // ── Toast ───────────────────────────────────────────────────────
+    function toast(message, type = 'success') {
+      const region = document.getElementById('toastRegion');
+      const el     = document.createElement('div');
+      el.className   = `toast --${type}`;
+      el.textContent = message;
+      region.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+
+    // ── Search ──────────────────────────────────────────────────────
+    document.getElementById('searchInput').addEventListener('input', function () {
+      searchQuery = this.value.trim();
+      renderProducts();
+    });
+
+    // ── Fallback demo data (no server) ──────────────────────────────
+    function fallbackProducts() {
+      return [
+        { id:1,  name:'ผักบุ้ง',     category:'ผัก',         price:15,  unit:'มัด',  Image: 'https://example.com/vegetable1.jpg', stock:50,  description:'ผักบุ้งสดจากไร่' },
+        { id:2,  name:'คะน้า',       category:'ผัก',         price:20,  unit:'มัด',  Image: 'https://example.com/vegetable2.jpg', stock:45,  description:'คะน้าใบเขียวสด' },
+        { id:3,  name:'มะเขือเทศ',   category:'ผัก',         price:35,  unit:'กก.',  Image: 'https://example.com/vegetable3.jpg', stock:30,  description:'มะเขือเทศสีสวย' },
+        { id:4,  name:'กล้วยหอม',    category:'ผลไม้',       price:25,  unit:'หวี',  Image: 'https://example.com/fruits1.jpg', stock:40,  description:'กล้วยหอมทองสุก' },
+        { id:5,  name:'มะม่วง',      category:'ผลไม้',       price:80,  unit:'กก.',  Image: 'https://example.com/fruits2.jpg', stock:15,  description:'มะม่วงน้ำดอกไม้' },
+        { id:6,  name:'หมูสามชั้น',  category:'เนื้อสัตว์',  price:120, unit:'กก.',  Image: 'https://example.com/meat1.jpg', stock:20,  description:'หมูสามชั้นสด' },
+        { id:7,  name:'กุ้งขาว',     category:'อาหารทะเล',   price:200, unit:'กก.',  Image: 'https://example.com/seafood1.jpg', stock:10,  description:'กุ้งขาวสดใหม่' },
+        { id:8,  name:'ไข่ไก่',      category:'ไข่และนม',    price:65,  unit:'แผง',  Image: 'https://example.com/egg1.jpg', stock:50,  description:'ไข่ไก่สดเบอร์ 2' },
+        { id:9,  name:'นมสด',        category:'ไข่และนม',    price:55,  unit:'ลิตร', Image: 'https://example.com/dairy1.jpg', stock:30,  description:'นมสดแท้ 100%' },
+        { id:10, name:'น้ำดื่ม',     category:'เครื่องดื่ม', price:8,   unit:'ขวด',  Image: 'https://example.com/beverage1.jpg', stock:100, description:'น้ำดื่มบริสุทธิ์' },
+        { id:11, name:'ชาเขียว',     category:'เครื่องดื่ม', price:25,  unit:'ขวด',  Image: 'https://example.com/beverage2.jpg', stock:40,  description:'ชาเขียวมะลิหอม' },
+        { id:12, name:'มันฝรั่งทอด', category:'ขนม',         price:30,  unit:'ถุง',  Image: 'https://example.com/snack1.jpg', stock:25,  description:'มันฝรั่งกรอบอร่อย' },
+        { id:13, name:'ข้าวหอมมะลิ', category:'ข้าวแป้ง',   price:250, unit:'กก.',  Image: 'https://example.com/grain1.jpg', stock:100, description:'ข้าวหอมมะลิสุรินทร์' },
+        { id:14, name:'น้ำปลา',      category:'เครื่องปรุง', price:45,  unit:'ขวด',  Image: 'https://example.com/condiment1.jpg', stock:35,  description:'น้ำปลาแท้หอม' },
+        { id:15, name:'กระเทียม',    category:'ผัก',         price:80,  unit:'กก.',  Image: 'https://example.com/vegetable4.jpg', stock:40,  description:'กระเทียมไทยหอม' },
+      ];
+    }
+
+    // ── Init ────────────────────────────────────────────────────────
+    loadProducts();
+  </script>
+
+</body>
+</html>
